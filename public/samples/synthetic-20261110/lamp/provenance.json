@@ -1,0 +1,8 @@
+{
+  "scene_id": "lamp",
+  "source": "AI-generated text-to-image",
+  "generator": "Trae GenerateImage",
+  "created": "2026-11-10",
+  "license": "Repository license; test-only",
+  "note": "Synthetic test asset for single-image 2.5D relief. Not a real scan; the visible 'AI generated' watermark is retained on purpose."
+}
