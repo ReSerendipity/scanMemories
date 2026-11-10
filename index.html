@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#111513" />
+  <link rel="icon" href="data:," />
+  <title>Scan Memories · 粒子叙事工作室</title>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Scan Memories 工作室"><span class="brand-mark" aria-hidden="true">⋮</span><span>SCAN<span class="brand-light">MEMORIES</span></span><span class="beta">STUDIO 01</span></a>
+    <div class="document-name"><span class="status-dot"></span><span id="document-title">一盏灯，一段记忆</span><span id="dirty-indicator"></span></div>
+    <div class="header-actions"><button id="open-project" class="text-button">打开项目</button><button id="save-project" class="outline-button">保存项目 <span>↗</span></button><button id="presentation" class="primary-button">演出模式 <span>⤢</span></button></div>
+  </header>
+  <main class="workspace">
+    <aside class="library">
+      <div class="section-heading"><span>场景素材</span><span class="muted">LIBRARY</span></div>
+      <p class="library-intro">让真实的形状，<br>拥有流动的记忆。</p>
+      <div class="scene-list">
+        <button class="scene-card selected" data-scene="lamp"><div class="card-image lamp-thumb"><img src="/references/lamp-photo.jpg" alt="参考台灯照片" /><span class="scene-index">01</span><span class="selected-dot"></span></div><div class="card-label"><strong>暖灯 · 夜晚</strong><span>螺旋 / 回归</span></div></button>
+        <button class="scene-card" data-scene="botanical"><div class="card-image plant-thumb"><img src="/references/botanical-photo.jpg" alt="参考花卉照片" /><span class="scene-index">02</span><span class="selected-dot"></span></div><div class="card-label"><strong>花影 · 清晨</strong><span>生长 / 风场</span></div></button>
+        <button class="import-card" id="import-model"><span class="plus">＋</span><strong>导入自己的形状</strong><span>GLB 模型 / PLY 点云</span></button>
+        <button class="import-card" id="import-relief"><span class="plus">＋</span><strong>单图生成 2.5D</strong><span>亮度浮雕 · 非真实深度</span></button>
+        <button class="scene-card custom-card" data-scene="custom" hidden><div class="custom-art">XYZ</div><div class="card-label"><strong id="custom-name">自定义素材</strong><span>本地导入</span></div></button>
+      </div>
+      <div class="library-bottom"><span class="local-dot"></span>所有素材只在本机处理<button id="about-button" class="tiny-button">关于样例与许可</button></div>
+    </aside>
+    <section class="center-pane">
+      <div class="viewer-toolbar"><div class="breadcrumb">场景 <span>/</span> <b id="scene-title">暖灯 · 夜晚</b></div><div class="viewer-options"><select id="scene-picker" class="mobile-only" aria-label="选择场景"><option value="lamp">暖灯</option><option value="botanical">花影</option><option value="custom" hidden>我的场景</option><option value="import">＋ 导入模型</option></select><button id="toggle-inspector" class="mobile-only" aria-expanded="false">参数</button><button id="free-camera" aria-pressed="false" title="在暂停状态下拖动旋转三维场景">自由观察</button><button id="toggle-hud" aria-pressed="false">信息层</button><span class="view-ratio">16:9</span></div></div>
+      <div class="viewer">
+        <div id="stage" class="stage-surface">
+          <div class="frame-corners"><i></i><i></i><i></i><i></i></div>
+          <div class="stage-hud" hidden><span>SCAN-DRIVEN<br><small>PARTICLE STUDY / 2026</small></span><span id="hud-time">00:00:00</span><span id="hud-points"></span></div>
+          <div class="memory-layer" aria-hidden="true"><div class="memory-photo"><img id="memory-photo" alt="与当前场景对应的记忆照片" /></div><div class="memory-copy"><div id="memory-date"></div><p id="memory-caption"></p></div></div>
+          <div class="stage-loading" id="loading"><span class="loader"></span><strong>正在构建三维粒子</strong><span id="loading-detail">准备场景素材…</span></div>
+          <button id="leave-presentation" class="exit-presentation" hidden>退出演出 <kbd>Esc</kbd></button>
+          <div class="presentation-controls"><button id="presentation-play" aria-label="演出播放暂停">暂停</button><button id="presentation-replay">重播</button></div>
+        </div>
+      </div>
+      <div class="viewer-status"><div><span class="status-dot"></span><span id="render-status">GPU 实时渲染</span><span class="status-divider">/</span><span id="point-count">— points</span></div><div><span id="fps">— FPS</span><span class="status-divider">/</span><span id="phase-name">扫描显形</span></div></div>
+      <section class="timeline-panel" aria-label="动画时间轴">
+        <div class="transport"><button id="replay" class="icon-button" aria-label="从头重播" title="从头重播">↶</button><button id="play" class="play-button" aria-label="播放"><span id="play-icon">▶</span></button><div class="timecode"><span id="current-time">00:00.0</span><span>/</span><span id="total-time">00:26.0</span></div><div class="transport-right"><label class="speed-label">速度 <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label><button id="capture" class="text-button" title="导出三维画布PNG，不含HTML照片和文字">画布快照</button></div></div>
+        <div class="timeline-ruler" aria-hidden="true"><span>00</span><span>05</span><span>10</span><span>15</span><span>20</span><span>26 s</span></div>
+        <div class="timeline-track"><div class="phase-bands"><button data-jump="reveal" class="phase-band scan-band">显形</button><button data-jump="hold" class="phase-band hold-band">停留</button><button data-jump="flow" class="phase-band flow-band">粒子流动</button><button data-jump="photo" class="phase-band photo-band">记忆浮现</button></div><div id="playhead" class="playhead"></div><input id="seek" type="range" min="0" max="26" step="0.01" value="0" aria-label="时间轴进度" /></div>
+        <div class="timeline-help"><span>SPACE 播放 / 暂停</span><span>点击阶段定位 · 拖动进度查看任意时刻</span></div>
+      </section>
+    </section>
+    <aside class="inspector">
+      <div class="section-heading"><span>创作参数</span><button id="reset-parameters" class="tiny-button">重置</button><button id="close-inspector" class="mobile-only" aria-label="关闭参数面板">×</button></div>
+      <div class="inspector-scroll">
+        <section class="control-section"><h2><span>01</span> 粒子外观</h2><label class="field-label" for="quality">点云密度</label><select id="quality"><option value="standard">标准 · 55 万点</option><option value="high">精细 · 130 万点</option></select><p class="field-note">密度改变后重新构建；数值为实际点数。</p>
+          <label class="range-field">点径 <output id="pointSize-value">1.30</output><input data-setting="pointSize" type="range" min="0.4" max="3.2" step="0.05" value="1.3" /></label>
+          <label class="range-field">色彩强度 <output id="intensity-value">1.00</output><input data-setting="intensity" type="range" min="0.3" max="2" step="0.05" value="1" /></label>
+          <label class="range-field">曝光 <output id="exposure-value">1.05</output><input data-setting="exposure" type="range" min="0.3" max="2" step="0.05" value="1.05" /></label>
+          <label class="color-field">舞台底色 <input id="background" type="color" value="#030709" /><span id="background-value">#030709</span></label>
+        </section>
+        <section class="control-section"><h2><span>02</span> 运动与镜头</h2><div class="segmented" role="group" aria-label="粒子运动类型"><button data-motion="vortex" class="active">螺旋回归</button><button data-motion="wind">随风漂散</button></div>
+          <label class="range-field">流动强度 <output id="flowStrength-value">1.00</output><input data-setting="flowStrength" type="range" min="0" max="2" step="0.05" value="1" /></label>
+          <label class="range-field">扰动 <output id="turbulence-value">0.42</output><input data-setting="turbulence" type="range" min="0" max="1.5" step="0.02" value="0.42" /></label>
+          <label class="range-field">镜头环绕 <output id="cameraOrbit-value">0.62</output><input data-setting="cameraOrbit" type="range" min="0" max="1.5" step="0.02" value="0.62" /></label>
+        </section>
+        <section class="control-section"><h2><span>03</span> 时间编排 <small>秒</small></h2>
+          <label class="number-field">显形结束 <input id="revealEnd" data-time="revealEnd" type="number" min="1" max="12" step="0.1" value="3.3" /></label>
+          <label class="number-field">释放开始 <input id="disperseStart" data-time="disperseStart" type="number" min="3" max="20" step="0.1" value="7.2" /></label>
+          <label class="number-field">照片出现 <input id="photoStart" data-time="photoStart" type="number" min="10" max="24" step="0.1" value="18" /></label>
+          <p class="field-note">显形 → 释放 → 照片，按先后时间排列。</p>
+        </section>
+        <section class="control-section"><h2><span>04</span> 记忆卡片</h2><label class="field-label" for="project-title">作品名称</label><input id="project-title" type="text" maxlength="100" value="一盏灯，一段记忆" /><button id="import-photo" class="photo-upload">＋ 替换照片 <span>JPG / PNG / WebP</span></button><button id="clear-photo" class="tiny-button">恢复样例照片</button><label class="field-label" for="date-label">日期 / 注记</label><input id="date-label" maxlength="80" value="2026.10.01" /><label class="field-label" for="caption">记忆文字</label><textarea id="caption" rows="4" maxlength="1000"></textarea><p class="field-note">自由换成自己的内容，保存在项目文件中。</p></section>
+      </div>
+    </aside>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="about-dialog"><button id="close-about" class="dialog-close" aria-label="关闭说明">×</button><div class="eyebrow">ABOUT THIS STUDY</div><h2>让瞬间，重新流动。</h2><p>这是一款本地三维粒子创作工具。两套内置场景根据你提供的视频独立建模，背面和遮挡部分是重建拟合，不是原作者的扫描数据。</p><p>内置照片裁自参考视频，仅作为本地对照样例，未确认公开再发布许可。作品文字为新撰示例，不冒用原作者身份。公开作品前，请替换为你有权使用的照片与素材。</p><p>支持 GLB 网格、PLY 点云和照片导入；项目文件会保存参数、文字、照片及自定义点数据。无账号、无服务器上传。</p><div class="about-footer">Three.js · MIT <span>REFERENCE STUDY / LOCAL FIRST</span></div></dialog>
+  <input id="model-file" type="file" accept=".glb,.ply" hidden />
+  <input id="relief-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+  <input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+  <input id="project-file" type="file" accept=".json,.scanmem" hidden />
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

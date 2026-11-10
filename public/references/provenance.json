@@ -1,0 +1,24 @@
+[
+  {
+    "name": "lamp",
+    "source_frame": "video-1/frames/full_005.jpg",
+    "crop": [
+      231,
+      74,
+      727,
+      734
+    ],
+    "rights": "User-provided reference video derivative; public redistribution not authorized or verified"
+  },
+  {
+    "name": "botanical",
+    "source_frame": "video-2/frames/full_005.jpg",
+    "crop": [
+      259,
+      74,
+      700,
+      734
+    ],
+    "rights": "User-provided reference video derivative; public redistribution not authorized or verified"
+  }
+]
