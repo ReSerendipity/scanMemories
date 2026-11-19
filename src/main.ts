@@ -97,6 +97,12 @@ function updateVisuals() {
   layer.style.setProperty('--photo-opacity', String(smooth(start + .45, start + 2, time)));
   layer.style.setProperty('--copy-opacity', String(smooth(start + 1.8, start + 3.3, time)));
   layer.setAttribute('aria-hidden', String(time < start));
+  const endCard = $('end-card');
+  const showEndCard = document.body.classList.contains('presentation') && time >= project.duration && !playing;
+  if (showEndCard !== !endCard.hidden) {
+    endCard.hidden = !showEndCard;
+    if (showEndCard) $('end-card-subtitle').textContent = `${project.title || '未命名记忆'} · ${seconds(project.duration)}`;
+  }
 }
 
 function syncUI() {
@@ -110,10 +116,10 @@ function syncUI() {
   $('memory-caption').textContent = project.caption;
   $('memory-date').textContent = project.dateLabel;
   const photo = $<HTMLImageElement>('memory-photo');
-  const photoSrc = project.photoDataUrl ?? (project.scene === 'lamp' ? '/references/lamp-photo.jpg' : project.scene === 'botanical' ? '/references/botanical-photo.jpg' : null);
+  const photoSrc = project.photoDataUrl;
   if (photoSrc) { photo.src = photoSrc; photo.hidden = false; }
   else { photo.removeAttribute('src'); photo.hidden = true; }
-  $('clear-photo').textContent = project.scene === 'custom' ? '移除照片' : '恢复样例照片';
+  $('clear-photo').hidden = !project.photoDataUrl;
   document.querySelectorAll<HTMLButtonElement>('[data-scene]').forEach(button => button.classList.toggle('selected', button.dataset.scene === project.scene));
   document.querySelectorAll<HTMLButtonElement>('[data-motion]').forEach(button => button.classList.toggle('active', button.dataset.motion === project.settings.motion));
   document.querySelectorAll<HTMLInputElement>('[data-setting]').forEach(input => {
@@ -211,6 +217,8 @@ function bindEvents() {
   const replay = () => { seek(0); setPlaying(true); };
   $('replay').addEventListener('click', replay);
   $('presentation-replay').addEventListener('click', replay);
+  $('end-replay').addEventListener('click', replay);
+  $('end-leave').addEventListener('click', () => presentation(false));
   $('seek').addEventListener('input', () => seek(Number($<HTMLInputElement>('seek').value)));
   $('free-camera').addEventListener('click', () => setFree($('free-camera').getAttribute('aria-pressed') !== 'true'));
   $('toggle-hud').addEventListener('click', () => {

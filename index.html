@@ -18,8 +18,8 @@
       <div class="section-heading"><span>场景素材</span><span class="muted">LIBRARY</span></div>
       <p class="library-intro">让真实的形状，<br>拥有流动的记忆。</p>
       <div class="scene-list">
-        <button class="scene-card selected" data-scene="lamp"><div class="card-image lamp-thumb"><img src="/references/lamp-photo.jpg" alt="参考台灯照片" /><span class="scene-index">01</span><span class="selected-dot"></span></div><div class="card-label"><strong>暖灯 · 夜晚</strong><span>螺旋 / 回归</span></div></button>
-        <button class="scene-card" data-scene="botanical"><div class="card-image plant-thumb"><img src="/references/botanical-photo.jpg" alt="参考花卉照片" /><span class="scene-index">02</span><span class="selected-dot"></span></div><div class="card-label"><strong>花影 · 清晨</strong><span>生长 / 风场</span></div></button>
+        <button class="scene-card selected" data-scene="lamp"><div class="card-image lamp-thumb"><span class="scene-index">01</span><span class="selected-dot"></span></div><div class="card-label"><strong>暖灯 · 夜晚</strong><span>螺旋 / 回归</span></div></button>
+        <button class="scene-card" data-scene="botanical"><div class="card-image plant-thumb"><span class="scene-index">02</span><span class="selected-dot"></span></div><div class="card-label"><strong>花影 · 清晨</strong><span>生长 / 风场</span></div></button>
         <button class="import-card" id="import-model"><span class="plus">＋</span><strong>导入自己的形状</strong><span>GLB 模型 / PLY 点云</span></button>
         <button class="import-card" id="import-relief"><span class="plus">＋</span><strong>单图生成 2.5D</strong><span>亮度浮雕 · 非真实深度</span></button>
         <button class="scene-card custom-card" data-scene="custom" hidden><div class="custom-art">XYZ</div><div class="card-label"><strong id="custom-name">自定义素材</strong><span>本地导入</span></div></button>
@@ -36,6 +36,14 @@
           <div class="stage-loading" id="loading"><span class="loader"></span><strong>正在构建三维粒子</strong><span id="loading-detail">准备场景素材…</span></div>
           <button id="leave-presentation" class="exit-presentation" hidden>退出演出 <kbd>Esc</kbd></button>
           <div class="presentation-controls"><button id="presentation-play" aria-label="演出播放暂停">暂停</button><button id="presentation-replay">重播</button></div>
+          <div class="end-card" id="end-card" hidden>
+            <div class="end-card-inner">
+              <div class="end-eyebrow">SHOW ENDED</div>
+              <h2>演出已结束</h2>
+              <p id="end-card-subtitle"></p>
+              <div class="end-actions"><button id="end-replay" class="outline-button">重播</button><button id="end-leave" class="primary-button">退出演出</button></div>
+            </div>
+          </div>
         </div>
       </div>
       <div class="viewer-status"><div><span class="status-dot"></span><span id="render-status">GPU 实时渲染</span><span class="status-divider">/</span><span id="point-count">— points</span></div><div><span id="fps">— FPS</span><span class="status-divider">/</span><span id="phase-name">扫描显形</span></div></div>
@@ -66,12 +74,12 @@
           <label class="number-field">照片出现 <input id="photoStart" data-time="photoStart" type="number" min="10" max="24" step="0.1" value="18" /></label>
           <p class="field-note">显形 → 释放 → 照片，按先后时间排列。</p>
         </section>
-        <section class="control-section"><h2><span>04</span> 记忆卡片</h2><label class="field-label" for="project-title">作品名称</label><input id="project-title" type="text" maxlength="100" value="一盏灯，一段记忆" /><button id="import-photo" class="photo-upload">＋ 替换照片 <span>JPG / PNG / WebP</span></button><button id="clear-photo" class="tiny-button">恢复样例照片</button><label class="field-label" for="date-label">日期 / 注记</label><input id="date-label" maxlength="80" value="2026.10.01" /><label class="field-label" for="caption">记忆文字</label><textarea id="caption" rows="4" maxlength="1000"></textarea><p class="field-note">自由换成自己的内容，保存在项目文件中。</p></section>
+        <section class="control-section"><h2><span>04</span> 记忆卡片</h2><label class="field-label" for="project-title">作品名称</label><input id="project-title" type="text" maxlength="100" value="一盏灯，一段记忆" /><button id="import-photo" class="photo-upload">＋ 替换照片 <span>JPG / PNG / WebP</span></button><button id="clear-photo" class="tiny-button" hidden>移除照片</button><label class="field-label" for="date-label">日期 / 注记</label><input id="date-label" maxlength="80" value="2026.10.01" /><label class="field-label" for="caption">记忆文字</label><textarea id="caption" rows="4" maxlength="1000"></textarea><p class="field-note">自由换成自己的内容，保存在项目文件中。</p></section>
       </div>
     </aside>
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  <dialog id="about-dialog"><button id="close-about" class="dialog-close" aria-label="关闭说明">×</button><div class="eyebrow">ABOUT THIS STUDY</div><h2>让瞬间，重新流动。</h2><p>这是一款本地三维粒子创作工具。两套内置场景根据你提供的视频独立建模，背面和遮挡部分是重建拟合，不是原作者的扫描数据。</p><p>内置照片裁自参考视频，仅作为本地对照样例，未确认公开再发布许可。作品文字为新撰示例，不冒用原作者身份。公开作品前，请替换为你有权使用的照片与素材。</p><p>支持 GLB 网格、PLY 点云和照片导入；项目文件会保存参数、文字、照片及自定义点数据。无账号、无服务器上传。</p><div class="about-footer">Three.js · MIT <span>REFERENCE STUDY / LOCAL FIRST</span></div></dialog>
+  <dialog id="about-dialog"><button id="close-about" class="dialog-close" aria-label="关闭说明">×</button><div class="eyebrow">ABOUT THIS STUDY</div><h2>让瞬间，重新流动。</h2><p>这是一款本地三维粒子创作工具。两套内置场景根据参考视频独立建模，背面和遮挡部分是重建拟合，不是原作者的扫描数据；「单图生成 2.5D」为亮度浮雕，非真实深度。</p><p>内置场景不随附参考照片：原照片为第三方视频裁切，再发布许可未确认，已从发布包移除。作品文字为新撰示例，不冒用原作者身份；请在「记忆卡片」中导入自己有权使用的照片。</p><p>支持 GLB 网格、PLY 点云和照片导入；项目文件会保存参数、文字、照片及自定义点数据。无账号、无服务器上传。</p><div class="about-footer"><span>Three.js · MIT</span><a href="THIRD_PARTY_NOTICES.md">素材与许可 THIRD_PARTY_NOTICES.md</a></div></dialog>
   <input id="model-file" type="file" accept=".glb,.ply" hidden />
   <input id="relief-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />
   <input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp" hidden />

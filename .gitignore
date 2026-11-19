@@ -2,3 +2,5 @@ node_modules/
 dist/
 output/
 *.log
+# 平台提交包暂存目录（zip + README-SUBMIT.md + 随包配置/dist），可由 npm run build 重新打包，按「产物不入库」政策忽略
+submit/
