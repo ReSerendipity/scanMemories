@@ -11,6 +11,8 @@ npm run build    # tsc --noEmit && vite build
 npm test         # tsx --test tests/*.test.ts
 ```
 
+也可以把 `.glb` / `.ply` 直接拖到中间画布导入（单文件上限 128 MiB）；拖入其它格式会明确拒绝，不会静默忽略。
+
 ## 文档
 
 - 素材制作规范：[ASSET_SPEC.md](ASSET_SPEC.md)

@@ -289,10 +289,7 @@ function bindEvents() {
     seek(target ?? 0);
   }));
   $('import-model').addEventListener('click', () => $<HTMLInputElement>('model-file').click());
-  $('model-file').addEventListener('change', async () => {
-    const input = $<HTMLInputElement>('model-file');
-    const file = input.files?.[0];
-    if (!file) return;
+  async function importModelFile(file: File) {
     const operation = ++importOperation;
     ++loadToken;
     ++photoOperation;
@@ -309,8 +306,29 @@ function bindEvents() {
       await loadScene(next, 5.3);
       toast(`已导入 ${imported.count.toLocaleString()} 个点；可以替换照片并编排动画。`);
     } catch (error) { if (operation === importOperation) { loading(false); fail(error); } }
-    finally { input.value = ''; }
+  }
+  $('model-file').addEventListener('change', async () => {
+    const input = $<HTMLInputElement>('model-file');
+    const file = input.files?.[0];
+    if (!file) return;
+    try { await importModelFile(file); } finally { input.value = ''; }
   });
+  const dropZone = $('stage');
+  dropZone.addEventListener('dragover', event => {
+    if (event.dataTransfer?.types.includes('Files')) { event.preventDefault(); dropZone.classList.add('drop-target'); }
+  });
+  dropZone.addEventListener('dragleave', event => {
+    if (event.target === dropZone) dropZone.classList.remove('drop-target');
+  });
+  dropZone.addEventListener('drop', event => {
+    event.preventDefault(); dropZone.classList.remove('drop-target');
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+    if (!/\.(ply|glb)$/i.test(file.name)) { toast('只支持 PLY 或 GLB 文件，拖入的 ' + file.name + ' 未导入。'); return; }
+    void importModelFile(file);
+  });
+  window.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); });
+  window.addEventListener('drop', event => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); });
   $('import-relief').addEventListener('click', () => $<HTMLInputElement>('relief-file').click());
   $('relief-file').addEventListener('change', async () => {
     const input = $<HTMLInputElement>('relief-file');
