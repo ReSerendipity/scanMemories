@@ -13,6 +13,17 @@ const SCHEMA = 'scan-memories';
 const forbidden = new Set(['__proto__', 'prototype', 'constructor']);
 const neutral = new Color('#c8ced3');
 
+export type PointAssetImportErrorCode =
+  | 'UNSUPPORTED_TYPE' | 'EMPTY_FILE' | 'TOO_LARGE' | 'INVALID_TARGET'
+  | 'INVALID_HEADER' | 'CORRUPT_DATA' | 'UNSUPPORTED_FEATURE';
+
+export class PointAssetImportError extends Error {
+  constructor(readonly code: PointAssetImportErrorCode, message: string) {
+    super(message);
+    this.name = 'PointAssetImportError';
+  }
+}
+
 function fail(message: string): never { throw new Error(message); }
 function check(condition: unknown, message: string): asserts condition {
   if (!condition) fail(message);
@@ -555,10 +566,11 @@ async function preflightGlb(buffer: ArrayBuffer): Promise<void> {
   let viewBytes = 0;
   const views = list(root.bufferViews).map(input => {
     const v = record(input), bytes = buffers[integer(v.buffer, buffers.length - 1)];
-    const offset = integer(v.byteOffset ?? 0, bytes.byteLength), length = integer(v.byteLength, bytes.byteLength - offset);
+    const offset = v.byteOffset === undefined ? 0 : integer(v.byteOffset, bytes.byteLength), length = integer(v.byteLength, bytes.byteLength - offset);
+    check(offset % 4 === 0, 'GLB 缓冲视图偏移未对齐');
     check((viewBytes += length) <= MAX_BYTES, 'GLB 缓冲视图总尺寸过大');
     if (v.byteStride !== undefined) check(integer(v.byteStride, 252) >= 4 && (v.byteStride as number) % 4 === 0, 'GLB 顶点步长无效');
-    return bytes.subarray(offset, offset + length);
+    return { bytes: bytes.subarray(offset, offset + length), offset, length, stride: v.byteStride as number | undefined };
   });
   let allocation = 0;
   for (const input of list(root.accessors)) {
@@ -566,16 +578,58 @@ async function preflightGlb(buffer: ArrayBuffer): Promise<void> {
     const components = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 };
     const sizes = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
     check(count > 0 && typeof accessor.type === 'string' && Object.hasOwn(components, accessor.type) && typeof accessor.componentType === 'number' && Object.hasOwn(sizes, accessor.componentType), 'GLB 顶点格式无效');
-    const bytes = count * components[accessor.type as keyof typeof components] * sizes[accessor.componentType as keyof typeof sizes];
-    check((allocation += bytes) <= MAX_BYTES, 'GLB 顶点数据过大');
-    if (accessor.bufferView !== undefined) integer(accessor.bufferView, views.length - 1);
-    if (accessor.sparse !== undefined) integer(record(accessor.sparse).count, count);
+    const componentBytes = sizes[accessor.componentType as keyof typeof sizes];
+    const itemSize = components[accessor.type as keyof typeof components];
+    const matrix = accessor.type === 'MAT2' || accessor.type === 'MAT3' || accessor.type === 'MAT4';
+    check(!((accessor.type === 'MAT2' && componentBytes === 1) || (accessor.type === 'MAT3' && componentBytes < 4)), 'GLB 不支持低精度矩阵访问器');
+    const elementBytes = itemSize * componentBytes;
+    check(accessor.normalized === undefined || typeof accessor.normalized === 'boolean', 'GLB normalized 标记无效');
+    check(accessor.normalized !== true || accessor.componentType !== 5126, 'GLB 浮点访问器不能归一化');
+    const byteOffset = accessor.byteOffset === undefined ? 0 : integer(accessor.byteOffset, MAX_BYTES);
+    check(accessor.bufferView !== undefined || accessor.byteOffset === undefined, 'GLB 访问器偏移缺少缓冲视图');
+    if (accessor.bufferView !== undefined) {
+      const view = views[integer(accessor.bufferView, views.length - 1)];
+      const stride = view.stride ?? elementBytes;
+      check(stride >= elementBytes && stride % componentBytes === 0, 'GLB 访问器步长无效');
+      check(byteOffset % componentBytes === 0 && (view.offset + byteOffset) % componentBytes === 0, 'GLB 访问器偏移未对齐');
+      const required = stride === elementBytes ? byteOffset + count * elementBytes : Math.floor(byteOffset / stride) * stride + count * stride;
+      check(required <= view.length, 'GLB 访问器超出缓冲视图');
+    }
+    let sparseBytes = 0;
+    if (accessor.sparse !== undefined) {
+      const sparse = record(accessor.sparse, ['count', 'indices', 'values']);
+      const sparseCount = integer(sparse.count, count);
+      check(sparseCount > 0, 'GLB sparse 数量无效');
+      const indices = record(sparse.indices, ['bufferView', 'componentType', 'byteOffset']);
+      const indexBytes = typeof indices.componentType === 'number' ? { 5121: 1, 5123: 2, 5125: 4 }[indices.componentType as 5121 | 5123 | 5125] : undefined;
+      check(indexBytes !== undefined, 'GLB sparse 索引类型无效');
+      const indexView = views[integer(indices.bufferView, views.length - 1)];
+      const indexOffset = indices.byteOffset === undefined ? 0 : integer(indices.byteOffset, indexView.length);
+      check(indexView.stride === undefined, 'GLB sparse 索引不能交错');
+      check(indexOffset % indexBytes === 0 && (indexView.offset + indexOffset) % indexBytes === 0, 'GLB sparse 索引偏移未对齐');
+      check(indexOffset + sparseCount * indexBytes <= indexView.length, 'GLB sparse 索引超出缓冲视图');
+      const values = record(sparse.values, ['bufferView', 'byteOffset']);
+      const valueView = views[integer(values.bufferView, views.length - 1)];
+      const valueOffset = values.byteOffset === undefined ? 0 : integer(values.byteOffset, valueView.length);
+      check(valueView.stride === undefined, 'GLB sparse 值不能交错');
+      check(valueOffset % componentBytes === 0 && (valueView.offset + valueOffset) % componentBytes === 0, 'GLB sparse 值偏移未对齐');
+      check(valueOffset + sparseCount * elementBytes <= valueView.length, 'GLB sparse 值超出缓冲视图');
+      const data = new DataView(indexView.bytes.buffer, indexView.bytes.byteOffset + indexOffset, sparseCount * indexBytes);
+      let previous = -1;
+      for (let i = 0; i < sparseCount; i++) {
+        const index = indexBytes === 1 ? data.getUint8(i) : indexBytes === 2 ? data.getUint16(i * 2, true) : data.getUint32(i * 4, true);
+        check(index < count && index > previous, 'GLB sparse 索引越界或未严格递增');
+        previous = index;
+      }
+      sparseBytes = sparseCount * (indexBytes + elementBytes);
+    }
+    check((allocation += count * elementBytes + sparseBytes) <= MAX_BYTES, 'GLB 顶点数据过大');
   }
   let texturePixels = 0;
   for (const input of list(root.images)) {
     const image = record(input);
     check((image.uri !== undefined) !== (image.bufferView !== undefined), 'GLB 纹理来源无效');
-    const bytes = image.uri === undefined ? views[integer(image.bufferView, views.length - 1)] : await localBytes(localUri(image.uri), MAX_PHOTO_BYTES);
+    const bytes = image.uri === undefined ? views[integer(image.bufferView, views.length - 1)].bytes : await localBytes(localUri(image.uri), MAX_PHOTO_BYTES);
     check(bytes.byteLength <= MAX_PHOTO_BYTES, 'GLB 纹理超过 20 MiB');
     const header = photoHeader(bytes);
     check(image.mimeType === undefined || image.mimeType === header.mime, 'GLB 纹理格式不匹配');
@@ -678,9 +732,40 @@ async function importGlb(buffer: ArrayBuffer, name: string, target: number): Pro
   manager.setURLModifier(localUri);
   let resourceFailed = false;
   manager.onError = () => { resourceFailed = true; };
-  const gltf = await new GLTFLoader(manager).parseAsync(buffer, '');
   const geometries = new Set<BufferGeometry>(), materials = new Set<Material>(), textures = new Set<Texture>();
+  const images = new Set<{ close?: () => void }>();
+  const pending = new Set<Promise<unknown>>();
+  const trackTexture = (texture: Texture): void => {
+    textures.add(texture);
+    const image = texture.image as { close?: () => void } | undefined;
+    if (image) images.add(image);
+  };
+  const track = <T>(promise: Promise<T>, consume: (value: T) => void): Promise<T> => {
+    const tracked = promise.then(value => { consume(value); return value; });
+    pending.add(tracked);
+    void tracked.then(() => pending.delete(tracked), () => pending.delete(tracked));
+    return tracked;
+  };
+  const loader = new GLTFLoader(manager);
+  loader.register(parser => {
+    const loadImageSource = parser.loadImageSource.bind(parser);
+    parser.loadImageSource = (sourceIndex, imageLoader) => track(loadImageSource(sourceIndex, imageLoader), trackTexture);
+    const loadTexture = parser.loadTexture.bind(parser);
+    parser.loadTexture = textureIndex => track(loadTexture(textureIndex), trackTexture);
+    const loadMaterial = parser.loadMaterial.bind(parser);
+    parser.loadMaterial = materialIndex => track(loadMaterial(materialIndex), material => materials.add(material));
+    const loadGeometries = parser.loadGeometries.bind(parser);
+    parser.loadGeometries = primitives => track(loadGeometries(primitives), values => values.forEach(geometry => geometries.add(geometry)));
+    const assignFinalMaterial = parser.assignFinalMaterial.bind(parser);
+    parser.assignFinalMaterial = object => {
+      assignFinalMaterial(object);
+      for (const material of Array.isArray(object.material) ? object.material : [object.material]) materials.add(material);
+    };
+    return { name: 'scan-memories-resource-tracker' };
+  });
+  let gltf: Awaited<ReturnType<GLTFLoader['parseAsync']>> | undefined;
   try {
+    gltf = await loader.parseAsync(buffer, '');
     check(!resourceFailed, 'GLB 内嵌资源损坏');
     gltf.scene.updateMatrixWorld(true);
     const surfaces: Surface[] = [];
@@ -724,33 +809,48 @@ async function importGlb(buffer: ArrayBuffer, name: string, target: number): Pro
     }
     return normalize(data);
   } finally {
-    for (const scene of gltf.scenes) scene.traverse(object => {
+    while (pending.size) await Promise.allSettled([...pending]);
+    if (gltf) for (const scene of gltf.scenes) scene.traverse(object => {
       if (!(object instanceof Mesh || object instanceof Points)) return;
       geometries.add(object.geometry);
       for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
         materials.add(material);
-        for (const value of Object.values(material)) if (value && typeof value === 'object' && 'isTexture' in value) textures.add(value as Texture);
+        for (const value of Object.values(material)) if (value && typeof value === 'object' && 'isTexture' in value) trackTexture(value as Texture);
       }
     });
     for (const geometry of geometries) geometry.dispose();
     for (const material of materials) material.dispose();
-    for (const texture of textures) {
-      texture.dispose();
-      const image = texture.image as { close?: () => void } | undefined;
-      if (typeof image?.close === 'function') image.close();
-    }
+    for (const texture of textures) texture.dispose();
+    for (const image of images) if (typeof image.close === 'function') image.close();
   }
 }
 export async function importPointAsset(file: File, targetCount: number): Promise<ParticleData> {
-  check(/\.(ply|glb)$/i.test(file.name), '只支持 PLY 或 GLB 文件');
-  check(file.size > 0 && file.size <= MAX_BYTES, '模型须小于 128 MiB');
-  check(Number.isFinite(targetCount) && targetCount >= 1, '目标点数无效');
+  const format = /\.ply$/i.test(file.name) ? 'ply' : /\.glb$/i.test(file.name) ? 'glb' : null;
+  if (!format) throw new PointAssetImportError('UNSUPPORTED_TYPE', '只支持 PLY 或 GLB 文件');
+  if (file.size === 0) throw new PointAssetImportError('EMPTY_FILE', '模型文件为空，未导入');
+  if (file.size > MAX_BYTES) throw new PointAssetImportError('TOO_LARGE', '模型须小于 128 MiB');
+  if (!Number.isFinite(targetCount) || targetCount < 1) throw new PointAssetImportError('INVALID_TARGET', '目标点数无效');
   const target = Math.min(MAX_POINTS, Math.floor(targetCount));
   try {
+    const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    if (format === 'ply') {
+      if (!(header.length >= 4 && header[0] === 0x70 && header[1] === 0x6c && header[2] === 0x79
+        && (header[3] === 0x0a || (header[3] === 0x0d && header[4] === 0x0a)))) {
+        throw new PointAssetImportError('INVALID_HEADER', 'PLY 文件头损坏：缺少 ply 标识');
+      }
+    } else {
+      const view = new DataView(header.buffer, header.byteOffset, header.byteLength);
+      if (header.length < 12 || view.getUint32(0, true) !== 0x46546c67 || view.getUint32(4, true) !== 2) {
+        throw new PointAssetImportError('INVALID_HEADER', 'GLB 文件头或版本无效');
+      }
+    }
     const buffer = await file.arrayBuffer();
-    return /\.ply$/i.test(file.name) ? importPly(buffer, file.name, target) : await importGlb(buffer, file.name, target);
+    return format === 'ply' ? importPly(buffer, file.name, target) : await importGlb(buffer, file.name, target);
   } catch (error) {
-    if (error instanceof Error && /[\u4e00-\u9fff]/.test(error.message)) throw error;
-    fail('模型文件损坏或包含不支持的数据');
+    if (error instanceof PointAssetImportError) throw error;
+    if (error instanceof Error && /[\u4e00-\u9fff]/.test(error.message)) {
+      throw new PointAssetImportError(/不支持|禁止外部|暂不支持/.test(error.message) ? 'UNSUPPORTED_FEATURE' : 'CORRUPT_DATA', error.message);
+    }
+    throw new PointAssetImportError('CORRUPT_DATA', '模型文件损坏或包含不支持的数据');
   }
 }

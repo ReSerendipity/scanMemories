@@ -2,7 +2,9 @@ import { chromium, expect } from '@playwright/test';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '..');
-const output = path.join(root, 'output/validation');
+const baseUrl = process.env.SCAN_MEMORIES_URL ?? 'http://127.0.0.1:5197';
+const output = path.resolve(root, process.env.SCAN_MEMORIES_OUTPUT ?? 'output/validation');
+await fs.mkdir(output, { recursive: true });
 const checks = [];
 const errors = [];
 const external = [];
@@ -11,7 +13,7 @@ const context = await browser.newContext({ viewport: { width: 1920, height: 1080
 const page = await context.newPage();
 page.on('pageerror', error => errors.push(error.message));
 page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-page.on('request', request => { if (/^https?:/.test(request.url()) && !request.url().startsWith('http://127.0.0.1:5197/')) external.push(request.url()); });
+page.on('request', request => { if (/^https?:/.test(request.url()) && !request.url().startsWith(`${baseUrl}/`)) external.push(request.url()); });
 const snapshot = () => page.evaluate(() => window.__scanMemories.snapshot());
 async function ready(scene) {
   await page.waitForFunction(scene => window.__scanMemories && !window.__scanMemories.snapshot().loading && (!scene || window.__scanMemories.snapshot().project.scene === scene), scene, { timeout: 30000 });
@@ -27,7 +29,7 @@ async function shot(name, time) {
 function pass(name, evidence = {}) { checks.push({ name, status: 'passed', evidence }); }
 
 try {
-  await page.goto('http://127.0.0.1:5197', { waitUntil: 'networkidle' });
+  await page.goto(baseUrl, { waitUntil: 'networkidle' });
   await ready('lamp');
   expect((await snapshot()).stats.points).toBe(1_300_000);
   await page.screenshot({ path: path.join(output, 'studio-desktop.png') });
@@ -154,6 +156,8 @@ try {
   const before = await snapshot();
   await page.locator('#model-file').setInputFiles({name:'broken.ply',mimeType:'application/octet-stream',buffer:Buffer.from('bad file')});
   await expect(page.locator('#toast')).toBeVisible();
+  await expect(page.locator('#toast')).toContainText('INVALID_HEADER');
+  await expect(page.locator('#toast')).toContainText('当前场景未更改');
   await ready('custom');
   expect((await snapshot()).stats.points).toBe(before.stats.points);
   pass('PLY import, embedded point project roundtrip and bad file leaves scene intact');
@@ -174,6 +178,14 @@ try {
   await page.waitForFunction(() => window.__scanMemories.snapshot().project.title === 'fixture-textured' && !window.__scanMemories.snapshot().loading,{timeout:30000});
   expect((await snapshot()).stats.points).toBe(550000);
   pass('embedded-texture GLB mesh surface sampling in real browser');
+  const beforeCorruptGlb = await snapshot();
+  await page.locator('#model-file').setInputFiles({name:'truncated.glb',mimeType:'model/gltf-binary',buffer:(await fs.readFile(glbPath)).subarray(0,-1)});
+  await expect(page.locator('#toast')).toContainText('CORRUPT_DATA');
+  await expect(page.locator('#toast')).toContainText('当前场景未更改');
+  await ready('custom');
+  expect((await snapshot()).project.title).toBe(beforeCorruptGlb.project.title);
+  expect((await snapshot()).stats.points).toBe(beforeCorruptGlb.stats.points);
+  pass('truncated GLB reports corruption and preserves the current scene');
   await page.locator('#relief-file').setInputFiles(path.join(root,'tests/fixtures/synthetic-20261110/lamp/lamp-photo.jpg'));
   await page.waitForFunction(()=>window.__scanMemories.snapshot().project.title==='lamp-photo'&&!window.__scanMemories.snapshot().loading,{timeout:30000});
   const relief=await snapshot();
@@ -238,7 +250,7 @@ try {
   pass('switch while playing resets isolated scene state');
   await context.newPage().then(async secondPage=>{
     await secondPage.emulateMedia({reducedMotion:'reduce'});
-    await secondPage.goto('http://127.0.0.1:5197',{waitUntil:'networkidle'});
+    await secondPage.goto(baseUrl,{waitUntil:'networkidle'});
     await secondPage.waitForFunction(()=>window.__scanMemories&&!window.__scanMemories.snapshot().loading);
     const state=await secondPage.evaluate(()=>window.__scanMemories.snapshot());
     expect(state.playing).toBe(false);expect(state.time).toBe(22);

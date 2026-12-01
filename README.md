@@ -11,10 +11,21 @@ npm run build    # tsc --noEmit && vite build
 npm test         # tsx --test tests/*.test.ts
 ```
 
-也可以把 `.glb` / `.ply` 直接拖到中间画布导入（单文件上限 128 MiB）；拖入其它格式会明确拒绝，不会静默忽略。
+> `submit/` 是平台提交包的**暂存目录**（zip、`README-SUBMIT.md`、随包配置），按 `.gitignore` 不入库，可由 `npm run build` 重新打包。
+也可以把 `.glb` / `.ply` 直接拖到中间画布导入（单文件上限 128 MiB）；拖入其它格式会明确拒绝，不会静默忽略。文件头或结构损坏时，会显示稳定错误码并保留当前场景，可在提示中重新选择文件。
+
+浏览器回归需先启动开发服务器，再在另一个终端运行：
+
+```powershell
+npm run dev
+node tests/browser.mjs
+```
+
+可用 `SCAN_MEMORIES_URL` 指定测试地址、用 `SCAN_MEMORIES_OUTPUT` 指定仓库内输出目录；默认写入 `output/validation/`。
 
 ## 文档
 
+- 文件格式与导入容错：[docs/PROJECT_FORMAT.md](docs/PROJECT_FORMAT.md)
 - 素材制作规范：[ASSET_SPEC.md](ASSET_SPEC.md)
 - 许可证：[LICENSE](LICENSE)（代码 MIT）· [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 - 文档索引：[docs/INDEX.md](docs/INDEX.md)

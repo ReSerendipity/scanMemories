@@ -2,7 +2,7 @@ import './style.css';
 import { buildBotanical, buildLamp } from './models.ts';
 import { ParticleStage } from './renderer.ts';
 import { createPreset } from './presets.ts';
-import { importImageRelief, importPointAsset, parseProject, readPhoto, serializeProject } from './project-io.ts';
+import { importImageRelief, importPointAsset, parseProject, PointAssetImportError, readPhoto, serializeProject } from './project-io.ts';
 import { PARAMETER_LIMITS, type ParticleData, type ProjectRecord, type SceneKind, type SceneSettings } from './types.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -305,7 +305,14 @@ function bindEvents() {
       dirtyScenes.add('custom');
       await loadScene(next, 5.3);
       toast(`已导入 ${imported.count.toLocaleString()} 个点；可以替换照片并编排动画。`);
-    } catch (error) { if (operation === importOperation) { loading(false); fail(error); } }
+    } catch (error) {
+      if (operation === importOperation) {
+        loading(false);
+        const message = error instanceof Error ? error.message : '模型文件损坏或包含不支持的数据';
+        const code = error instanceof PointAssetImportError ? `（${error.code}）` : '';
+        toast(`导入失败${code}：${message}。当前场景未更改，可重新选择文件。`, true);
+      }
+    }
   }
   $('model-file').addEventListener('change', async () => {
     const input = $<HTMLInputElement>('model-file');

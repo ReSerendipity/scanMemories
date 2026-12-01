@@ -6,6 +6,8 @@
 
 | # | 坑点标题 | 触发场景 | 现象/报错 | 正确做法 | 首次发现日期 |
 |---|---|---|---|---|---|
-| 1 | 示例：把「探测不到」写成「缺失即故障」 | 干净检出 / CI 里读本地文件 | 报「文件缺失」，实际是设计上不入库 | 先查 `.gitignore` 与 `git ls-files`，再判定 | YYYY-MM-DD |
-| 2 | 台账被父目录级 ignore 挡住，`!` 反包含写了不生效 | 本仓 `.gitignore` 原为 `（无 local 相关规则，本次新增）`，按 ledger-gate 要求往台账补行后执行 `git add` | `git check-ignore -v` 仍命中 `（无 local 相关规则，本次新增）`，`git add -n` 报 paths are ignored；台账长期只存在于本机，远端无该文件 | 按 ADR-0019 改四段式：`/local/*` → `!/local/agents/` → `/local/agents/*` → `!/local/agents/GOTCHAS.md` → `!/local/agents/REVISION_LOG.md`；验收以 `git add -n` 成功为准，且同目录 `.ledger-baseline.json` 等内部件必须仍被忽略 | 2026-11-12 |
+| 1 | 示例（模板保留）：把「探测不到」写成「缺失即故障」 | 干净检出 / CI 里读本地文件 | 报「文件缺失」，实际是设计上不入库 | 先查 `.gitignore` 与 `git ls-files`，再判定 | — |
+| 2 | `local/` 台账被父目录级 ignore 挡住 | 本仓 `.gitignore` 当前无 `/local/` 规则，两份台账已被 git 跟踪；历史补行时曾遇 `git add` 被忽略 | `git check-ignore -v` 命中忽略规则、`git add -n` 报 paths are ignored | 现行直接 `git add` 即可；若未来引入 `/local/*`，按 ADR-0019 四段式放行，验收以 `git add -n` 成功为准 | 2026-11-12 |
 | 3 | 给拖放区起局部变量 `const stage = $('stage')`，遮蔽了同文件里的 `ParticleStage` 实例 `stage` | 在 `src/main.ts` 接线画布拖放，随手用 `stage` 当 DOM 元素 | `tsc --noEmit` 报 4 条 `Property 'updateSettings' does not exist on type 'HTMLElement'`，另有 `render/capture` 同类错误；表面像“原有类型坏了”，实为局部遮蔽 | DOM 元素改用 `dropZone` 之类具名变量；`tsc` 报某个对象缺方法时，先查同作用域是否新声明了同名变量，再怀疑类型定义 | 2026-11-21 |
+
+> 现行状态（2026-11-29）：本仓 `.gitignore` 无 `/local/` 规则，`local/agents/GOTCHAS.md` 与 `REVISION_LOG.md` 均已被 git 跟踪，编辑后正常 `git add` 即可；第 2 行的四段式规则是 2026-11-12 的历史修复记录，不再是当前配置。

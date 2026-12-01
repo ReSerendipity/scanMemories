@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Color, SRGBColorSpace } from 'three';
-import { importPointAsset, parseProject, readPhoto, serializeProject } from '../src/project-io.ts';
+import { Color, SRGBColorSpace, Texture } from 'three';
+import { importPointAsset, parseProject, PointAssetImportError, readPhoto, serializeProject } from '../src/project-io.ts';
 import { createPreset } from '../src/presets.ts';
 import { PARAMETER_LIMITS, type ParticleData } from '../src/types.ts';
 
@@ -199,6 +199,113 @@ test('rejects corrupt PLY headers, nonfinite data, truncated rows, indexes and u
   await assert.rejects(importPointAsset(new File([face], 'bad.ply'), 10), /索引/);
   for (const name of ['model.gltf', 'model.obj', 'model.ply.exe', 'model.svg']) await assert.rejects(importPointAsset(new File([source], name), 10), /PLY 或 GLB/);
   for (const target of [NaN, Infinity, -1, 0]) await assert.rejects(importPointAsset(plyFile(), target), /点数/);
+});
+
+test('model import validates type, size and header with stable error codes', async () => {
+  const cases: Array<[File, PointAssetImportError['code'], RegExp]> = [
+    [new File(['ply\n'], 'model.obj'), 'UNSUPPORTED_TYPE', /PLY 或 GLB/],
+    [new File([], 'empty.glb'), 'EMPTY_FILE', /为空/],
+    [new File([new Uint8Array(128 * 1024 * 1024 + 1)], 'large.ply'), 'TOO_LARGE', /128 MiB/],
+    [new File(['not a model'], 'bad.glb'), 'INVALID_HEADER', /GLB 文件头/],
+    [new File(['not a model'], 'bad.ply'), 'INVALID_HEADER', /PLY 文件头/],
+  ];
+  for (const [file, code, message] of cases) {
+    await assert.rejects(importPointAsset(file, 10), error => {
+      assert.ok(error instanceof PointAssetImportError);
+      assert.equal(error.code, code);
+      assert.match(error.message, message);
+      return true;
+    });
+  }
+  const truncated = new Uint8Array(await triangleGlb().arrayBuffer()).slice(0, -1);
+  await assert.rejects(importPointAsset(new File([truncated], 'truncated.glb'), 10), error => {
+    assert.ok(error instanceof PointAssetImportError);
+    assert.equal(error.code, 'CORRUPT_DATA');
+    return true;
+  });
+});
+
+test('GLB rejects accessor and sparse boundary violations before loader allocation', async () => {
+  const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+  const indices = new Uint8Array([0, 1, 2]);
+  const binary = new Uint8Array(48);
+  binary.set(new Uint8Array(positions.buffer), 0);
+  binary.set(indices, 36);
+  const base = {
+    asset: { version: '2.0' }, buffers: [{ byteLength: binary.byteLength }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 3 }, { buffer: 0, byteOffset: 40, byteLength: 8 }],
+  };
+  const accessor = { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' };
+  const cases: Array<[Record<string, unknown>, RegExp]> = [
+    [{ ...base, accessors: [{ ...accessor, byteOffset: 1 }] }, /偏移未对齐/],
+    [{ ...base, accessors: [{ ...accessor, count: 4 }] }, /超出缓冲视图/],
+    [{ ...base, accessors: [{ ...accessor, normalized: true }] }, /不能归一化/],
+    [{ ...base, bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36, byteStride: 8 }], accessors: [accessor] }, /步长无效/],
+    [{ ...base, accessors: [{ ...accessor, sparse: { count: 0, indices: { bufferView: 1, componentType: 5121 }, values: { bufferView: 0 } } }] }, /sparse 数量/],
+    [{ ...base, accessors: [{ ...accessor, sparse: { count: 3, indices: { bufferView: 1, componentType: 5126 }, values: { bufferView: 0 } } }] }, /sparse 索引类型/],
+    [{ ...base, accessors: [{ ...accessor, sparse: { count: 3, indices: { bufferView: 1, componentType: 5121 }, values: { bufferView: 2 } } }] }, /sparse 值超出/],
+  ];
+  for (const [document, message] of cases) await assert.rejects(importPointAsset(glbFile(document, binary), 10), message);
+  for (const order of [[0, 2, 1], [0, 1, 3]]) {
+    const invalid = binary.slice(); invalid.set(order, 36);
+    await assert.rejects(importPointAsset(glbFile({
+      ...base, accessors: [{ ...accessor, sparse: { count: 3, indices: { bufferView: 1, componentType: 5121 }, values: { bufferView: 0 } } }],
+    }, invalid), 10), /越界或未严格递增/);
+  }
+  const interleaved = new Uint8Array(48);
+  const interleavedView = new DataView(interleaved.buffer);
+  [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0].forEach((value, i) => interleavedView.setFloat32(i * 4, value, true));
+  const validInterleaved = glbFile({
+    asset: { version: '2.0' }, buffers: [{ byteLength: 48 }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 48, byteStride: 16 }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] }],
+    materials: [{}], meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }], nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0,
+  }, interleaved);
+  assert.equal((await importPointAsset(validInterleaved, 16)).count, 16);
+  const sparse = new Uint8Array(48);
+  sparse.set(new Uint8Array(positions.buffer), 12);
+  sparse.set(indices, 0);
+  const valid = glbFile({
+    asset: { version: '2.0' }, buffers: [{ byteLength: sparse.byteLength }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 3 }, { buffer: 0, byteOffset: 12, byteLength: 36 }],
+    accessors: [{ componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0], sparse: { count: 3, indices: { bufferView: 0, componentType: 5121 }, values: { bufferView: 1 } } }],
+    materials: [{}], meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }], nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0,
+  }, sparse);
+  const asset = await importPointAsset(valid, 16);
+  assert.equal(asset.count, 16); assertNormalized(asset);
+});
+
+test('GLB closes decoded images when parsing fails after texture loading', async () => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4n8AAAAASUVORK5CYII=', 'base64');
+  const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+  const binary = new Uint8Array(36 + png.length);
+  binary.set(new Uint8Array(positions.buffer), 0); binary.set(png, 36);
+  const file = glbFile({
+    asset: { version: '2.0' }, buffers: [{ byteLength: binary.byteLength }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: png.length }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] }],
+    images: [{ bufferView: 1, mimeType: 'image/png' }], textures: [{ source: 0 }],
+    materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0, mode: 999 }] }], nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0,
+  }, binary);
+  const originalFetch = globalThis.fetch, originalCreate = globalThis.createImageBitmap, originalSelf = globalThis.self;
+  const originalDispose = Texture.prototype.dispose;
+  let closed = 0, disposed = 0;
+  const image = { width: 1, height: 1, close: () => { closed++; } };
+  try {
+    globalThis.self = globalThis;
+    globalThis.fetch = async () => new Response(new Blob([png], { type: 'image/png' }));
+    globalThis.createImageBitmap = async () => image as unknown as ImageBitmap;
+    Texture.prototype.dispose = function () { disposed++; return originalDispose.call(this); };
+    await assert.rejects(importPointAsset(file, 10), /[\u4e00-\u9fff]/);
+    assert.equal(closed, 1);
+    assert.ok(disposed >= 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.createImageBitmap = originalCreate;
+    globalThis.self = originalSelf;
+    Texture.prototype.dispose = originalDispose;
+  }
 });
 
 test('GLB bounds overlapping buffer-view copies before loader allocation', async () => {

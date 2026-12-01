@@ -1,15 +1,18 @@
 # 文档索引（Scan-Memories）
 
-> 最后核对日期：2026-11-13
+> 最后核对日期：2026-11-28
 > 本文件为仓内文档入口索引，列出所有 tracked 文档路径、用途、状态。
 
 ## 现行文档
 
 | 路径 | 用途 | 状态 |
 |---|---|---|
+| [`README.md`](../README.md) | 仓总入口：快速开始、命令、配置与环境变量 | 现行 |
 | [`ASSET_SPEC.md`](../ASSET_SPEC.md) | 素材制作规范 v1（交付包结构、坐标单位、几何格式硬限制） | 现行 |
+| [`PROJECT_FORMAT.md`](PROJECT_FORMAT.md) | GLB/PLY/照片/项目文件契约、错误码与损坏文件降级行为 | 现行 |
 | [`LICENSE`](../LICENSE) | 代码许可证（MIT） | 现行 |
 | [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) | 第三方素材与工具许可清单 | 现行 |
+| [`start-local.cmd`](../start-local.cmd) | 本地一键启动脚本（默认端口 5197） | 现行 |
 
 ## 本地文档（不入库）
 
