@@ -2,7 +2,7 @@
 
 本文件逐项列出 Scan-Memories 发布包中分发或构建时依赖的第三方素材与工具。
 
-本仓库的**代码**以 MIT 许可证发布（见 [LICENSE](../LICENSE)）。本清单内他人素材的许可证**不因本仓库的 MIT 条款而改变**，
+本仓库的**代码**以 MIT 许可证发布（见 [LICENSE](https://github.com/ReSerendipity/Scan-Memories/blob/main/LICENSE)）。本清单内他人素材的许可证**不因本仓库的 MIT 条款而改变**，
 各自仍按其原始许可证条款使用；若本清单与某素材的原始许可证冲突，以原始许可证为准。
 
 ## 1. 运行时依赖（随发布包分发）
