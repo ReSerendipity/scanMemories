@@ -26,8 +26,9 @@ node tests/browser.mjs
 ## 文档
 
 - 文件格式与导入容错：[docs/PROJECT_FORMAT.md](docs/PROJECT_FORMAT.md)
-- 素材制作规范：[ASSET_SPEC.md](ASSET_SPEC.md)
-- 许可证：[LICENSE](LICENSE)（代码 MIT）· [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+- 架构与模块边界：[ARCHITECTURE.md](ARCHITECTURE.md)
+- 素材制作规范：[docs/ASSET_SPEC.md](docs/ASSET_SPEC.md)
+- 许可证：[LICENSE](LICENSE)（代码 MIT）· [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md)（[public 分发副本](public/THIRD_PARTY_NOTICES.md)）
 - 文档索引：[docs/INDEX.md](docs/INDEX.md)
 - 本地参考资料（`output/reference-analysis/`）不入库，仅本机保留
 

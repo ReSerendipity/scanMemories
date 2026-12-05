@@ -55,7 +55,7 @@
 | `caption` | 纯文本，≤ 2000 字符 |
 | `dateLabel` | 字符串，≤ 80 字符 |
 | `photoDataUrl` | `null` 或 JPEG/PNG/WebP raster data URL；最长边 ≤ 1600 |
-| `settings` | 数值范围、枚举和时间顺序见 `ASSET_SPEC.md` 第 7 节 |
+| `settings` | 数值范围、枚举和时间顺序见 [`ASSET_SPEC.md`](ASSET_SPEC.md) 第 7 节 |
 
 时间顺序必须是 `revealEnd < disperseStart < photoStart < duration`。
 
