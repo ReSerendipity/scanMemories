@@ -9,6 +9,9 @@ npm install
 npm run dev      # http://127.0.0.1:5197
 npm run build    # tsc --noEmit && vite build
 npm test         # tsx --test tests/*.test.ts
+npm run clean    # 将缓存/构建目录移入用户目录备份（会包含 node_modules）
+npm run clean -- --dry-run
+npm run test:clean
 ```
 
 > `submit/` 是平台提交包的**暂存目录**（zip、`README-SUBMIT.md`、随包配置），按 `.gitignore` 不入库，可由 `npm run build` 重新打包。
