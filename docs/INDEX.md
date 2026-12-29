@@ -1,6 +1,6 @@
 # 文档索引（Scan-Memories）
 
-> 最后核对日期：2026-12-05
+> 最后核对日期：2026-12-29
 > 本文件为仓内文档入口索引，列出所有 tracked 文档路径、用途、状态。
 
 ## 现行文档
@@ -16,18 +16,21 @@
 | [`public/THIRD_PARTY_NOTICES.md`](../public/THIRD_PARTY_NOTICES.md) | 随构建分发的许可副本；与仓内清单同步维护 | 现行 |
 | [`start-local.cmd`](../start-local.cmd) | 本地一键启动脚本（默认端口 5197） | 现行 |
 
-## 本地文档（不入库）
+## 本地文档（不入库，已随本地目录清理丢失）
 
 | 路径 | 用途 | 状态 |
 |---|---|---|
-| `output/reference-analysis/01-video-analysis.md` | 双视频内容分析（S1 阶段参考取证） | 本地 |
-| `output/reference-analysis/02-reuse-analysis.md` | 可复用实现检索与轮子判定（S2–S4） | 本地 |
-| `output/reference-analysis/03-development-spec.md` | 开发需求规格基线 v0.1 | 本地 |
-| `output/reference-analysis/04-fidelity-review.md` | 实现后视觉对照与复刻度评分 | 本地 |
+| `output/reference-analysis/01-video-analysis.md` | 双视频内容分析（S1 阶段参考取证） | 本地已清理，无备份 |
+| `output/reference-analysis/02-reuse-analysis.md` | 可复用实现检索与轮子判定（S2–S4） | 本地已清理，无备份 |
+| `output/reference-analysis/03-development-spec.md` | 开发需求规格基线 v0.1 | 本地已清理，无备份 |
+| `output/reference-analysis/04-fidelity-review.md` | 实现后视觉对照与复刻度评分 | 本地已清理，无备份 |
 
 ## 归档文档
 
-无归档文档。
+| 路径 | 用途 | 状态 |
+|---|---|---|
+| [`_archive/README.internal.reconstructed.md`](../_archive/README.internal.reconstructed.md) | 原 `local/README.internal.md` 的重建版（非原文，仅作维护背景留存） | 历史 |
+| [`_archive/INDEX.md`](../_archive/INDEX.md) | 归档区索引与本地丢失说明 | 历史 |
 
 ## 状态口径
 
